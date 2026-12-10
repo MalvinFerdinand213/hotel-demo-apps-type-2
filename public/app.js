@@ -211,7 +211,7 @@
         ? `Kamu tidak membahas ${n}. Topik ini lebih sering muncul di hotel berbintang rendah, jadi perkiraannya naik.`
         : `Kamu tidak membahas ${n}, padahal tamu hotel berbintang tinggi sering membahasnya. Jadi perkiraannya turun.`;
     };
-    const drvHtml = drv.length ? `<ol class="why">${drv.map((d) => `<li><span class="why-tag ${d.contrib > 0 ? "up" : "dn"}">${d.contrib > 0 ? "↑ Menaikkan" : "↓ Menurunkan"}</span><p>${why(d)}</p></li>`).join("")}</ol>`
+    const drvHtml = drv.length ? `<ol class="why">${drv.map((d) => `<li><span class="why-tag ${d.contrib > 0 ? "up" : "dn"}">${d.contrib > 0 ? "↑ Positif" : "↓ Negatif"}</span><p>${why(d)}</p></li>`).join("")}</ol>`
       : `<p class="note nomt">Tidak ada topik yang jelas menggeser perkiraan.</p>`;
 
     const peerHead = r.peerTier === tier ? `Bintang ${tier}` : `Bintang ${r.peerTier}`;
