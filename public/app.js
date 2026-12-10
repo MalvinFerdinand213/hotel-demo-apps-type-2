@@ -147,20 +147,12 @@
 
   /* ------------------------------------------------------------ hasil */
   const toneLbl = (t) => (t == null ? "" : t >= 0.2 ? "positif" : t <= -0.2 ? "negatif" : "netral");
+  function photoLine(p) {
+    return `<li><b>${esc(p.name)} <span class="src-tag">dari foto</span></b><span>Biasanya ada di ${pct(p.rate)} foto ulasan hotel bintang ${S.tier}</span></li>`;
+  }
   function topicLine(p) {
     const tn = p.said && p.tone != null ? `Nada ${toneLbl(p.tone)}. ` : "";
     return `<li><b>${esc(T(p.topic).id)}</b><span>${tn}Biasanya dibahas ${pct(p.rate)} review hotel bintang ${S.tier}</span></li>`;
-  }
-
-  function photoCard(r) {
-    if (!r.nPhotos) return `<section class="card quiet card-in" style="--i:4"><p class="note nomt"><b>Belum ada foto.</b> Tambahkan foto hotel supaya perkiraannya lebih tepat dan bagian “difoto tapi tidak ditulis” muncul.</p></section>`;
-    const nt = r.photoNotText || [];
-    const chips = r.photoThemes.map((p) => `<span class="pchip">${esc(p.name)}${p.n > 1 ? ` <small>×${p.n}</small>` : ""}</span>`).join("");
-    const body = nt.length
-      ? `<ul class="tl">${nt.map((p) => `<li><b>${esc(p.name)}</b><span>Ada di fotomu, tapi ${esc(T(p.topic).id.toLowerCase())} tidak kamu tulis.</span></li>`).join("")}</ul>`
-      : `<p class="note nomt">Semua yang kamu foto juga kamu ceritakan di teks.</p>`;
-    return `<section class="card card-in" style="--i:4"><div class="card-head"><h4>Foto kamu</h4></div><div class="pchips">${chips}</div>
-      <h4 class="sub">Difoto tapi tidak ditulis</h4>${body}</section>`;
   }
 
   function renderResults(r) {
@@ -173,7 +165,12 @@
       : `Di Google tampil sebagai bintang ${tier}, tetapi isi review${r.nPhotos ? " dan fotonya" : "-nya"} lebih mirip hotel bintang ${hat}.`;
 
     const said = r.topics.filter((p) => p.said && !T(p.topic).neg).sort((a, b) => b.rate - a.rate);
-    const down = r.topics.filter((p) => !p.said && !T(p.topic).neg && p.rate >= 0.3).sort((a, b) => b.rate - a.rate).slice(0, 3);
+    // tema foto yang belum muncul di teks ikut ditampilkan di "Kamu bahas", ditandai "dari foto"
+    const photoTopics = new Set((r.photoThemes || []).filter((p) => p.topic != null).map((p) => p.topic));
+    const isNeg = (p) => p.topic != null && T(p.topic).neg;
+    const fromPhoto = (r.photoThemes || []).filter((p) => !p.misc && !p.written && !isNeg(p));
+    const negPhoto = (r.photoThemes || []).filter((p) => !p.written && isNeg(p));
+    const down = r.topics.filter((p) => !p.said && !photoTopics.has(p.topic) && !T(p.topic).neg && p.rate >= 0.3).sort((a, b) => b.rate - a.rate).slice(0, 3);
     const neg = r.topics.filter((p) => p.said && T(p.topic).neg);
     const list = (arr, empty) => arr.length ? `<ul class="tl">${arr.map(topicLine).join("")}</ul>` : `<p class="note nomt">${empty}</p>`;
     const ico = (d) => `<span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${d}</svg></span>`;
@@ -187,11 +184,10 @@
         <p class="vsub">${rel} Keyakinan <strong>${CONF[r.confidence]}</strong>: bintang ${order[0][0]} (${pct(order[0][1])}), bintang ${order[1][0]} (${pct(order[1][1])}).</p>
       </section>
       <div class="trio">
-        <section class="card mini card-in" style="--i:1"><div class="card-head">${ico('<path d="M7 10v12"/><path d="M15 5.9 14 10h5.8a2 2 0 0 1 1.9 2.5l-2.3 8a2 2 0 0 1-1.9 1.5H7V10l4.1-7.6A2 2 0 0 1 15 4.1Z"/>')}<h4>Kamu bahas</h4></div>${list(said, "Belum ada topik hotel yang terdeteksi.")}</section>
+        <section class="card mini card-in" style="--i:1"><div class="card-head">${ico('<path d="M7 10v12"/><path d="M15 5.9 14 10h5.8a2 2 0 0 1 1.9 2.5l-2.3 8a2 2 0 0 1-1.9 1.5H7V10l4.1-7.6A2 2 0 0 1 15 4.1Z"/>')}<h4>Kamu bahas</h4></div>${said.length || fromPhoto.length ? `<ul class="tl">${said.map(topicLine).join("")}${fromPhoto.map(photoLine).join("")}</ul>` : `<p class="note nomt">Belum ada topik hotel yang terdeteksi.</p>`}</section>
         <section class="card mini card-in" style="--i:2"><div class="card-head">${ico('<circle cx="12" cy="12" r="10"/><path d="M8 12h8"/>')}<h4>Belum kamu bahas</h4></div>${list(down, "Topik yang umum di hotel sejenis sudah kamu bahas semua.")}</section>
-        <section class="card mini card-in" style="--i:3"><div class="card-head">${ico('<path d="m21.7 18-8-14a2 2 0 0 0-3.4 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/>')}<h4>Keluhan</h4></div>${list(neg, "Tidak ada keluhan kebersihan atau kebisingan.")}</section>
-      </div>
-      ${photoCard(r)}`;
+        <section class="card mini card-in" style="--i:3"><div class="card-head">${ico('<path d="m21.7 18-8-14a2 2 0 0 0-3.4 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/>')}<h4>Keluhan</h4></div>${neg.length || negPhoto.length ? `<ul class="tl">${neg.map(topicLine).join("")}${negPhoto.map(photoLine).join("")}</ul>` : `<p class="note nomt">Tidak ada keluhan kebersihan atau kebisingan.</p>`}</section>
+      </div>`;
 
     /* ---- detail analis ---- */
     const bars = order.slice().sort((a, b) => a[0] - b[0]).map(([c, p]) =>
