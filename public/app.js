@@ -43,7 +43,7 @@
     pd.addEventListener("drop", (e) => addPhotos(e.dataTransfer.files));
     $("thumbs").addEventListener("change", (e) => {
       const it = S.items.find((x) => x.key === e.target.dataset.k); if (!it) return;
-      it.theme = Number(e.target.value); it.manual = true; syncPhotos();
+      it.theme = Number(e.target.value); it.manual = true; it.corrected = true; syncPhotos();
     });
     $("thumbs").addEventListener("click", (e) => {
       const b = e.target.closest("button[data-k]"); if (!b) return;
@@ -60,7 +60,7 @@
   function renderThumbs() {
     const opts = (sel) => PHOTO.themes.map((t) => `<option value="${t.id}"${t.id === sel ? " selected" : ""}>${esc(t.name)}</option>`).join("");
     $("thumbs").innerHTML = S.items.map((it) => `<div class="thumb">${it.thumb ? `<img src="${it.thumb}" alt="">` : `<img alt="">`}
-      ${it.theme == null ? `<span class="busy">${it.error ? "Gagal dibaca" : "Mengenali…"}</span>` : `<select data-k="${it.key}" aria-label="Jenis foto">${opts(it.theme)}</select>`}
+      ${it.theme == null && !it.manual ? `<span class="busy">${it.error ? "Gagal dibaca" : "Mengenali…"}</span>` : `<select data-k="${it.key}" aria-label="Jenis foto">${it.theme == null ? `<option value="" selected disabled>Pilih jenis foto…</option>` : ""}${opts(it.theme)}</select>`}
       <button type="button" data-k="${it.key}" aria-label="Hapus foto">×</button></div>`).join("");
     const n = S.items.filter((x) => x.theme != null).length;
     $("photoDropText").innerHTML = S.items.length ? `${n} foto <small>tambah lagi · maksimal ${MAX_PHOTOS}</small>` : `Pilih foto <small>atau seret ke sini · maksimal ${MAX_PHOTOS}</small>`;
@@ -72,24 +72,22 @@
   async function addPhotos(files) {
     const list = [...files].filter((f) => /^image\//.test(f.type)).slice(0, MAX_PHOTOS - S.items.length);
     if (!list.length) return;
-    const items = list.map((f) => ({ key: "p" + photoKey++, file: f, theme: null }));
+    // nama file harus unik karena backend mengenali foto lewat namanya
+    const items = list.map((f) => ({ key: "p" + photoKey++, file: f, theme: null, thumb: URL.createObjectURL(f) }));
+    items.forEach((it) => { const base = it.file.name || "foto"; it.name = it.key + "_" + base; });
     S.items.push(...items); renderThumbs();
     const st = $("photoStatus");
     try {
-      await PhotoAI.load(PHOTO, (p) => { st.textContent = `Mengunduh model foto (sekali saja)… ${Math.round(p * 100)}%`; });
+      const r = await HotelAPI.predictPhotos(items.map((it) => new File([it.file], it.name, { type: it.file.type })));
+      const by = new Map(r.photos.map((p) => [p.name, p]));
+      items.forEach((it) => { const p = by.get(it.name); if (p && p.theme_id != null) it.theme = p.theme_id; else it.error = true; });
+      st.textContent = "Jenis foto dikenali otomatis oleh server. Kalau ada yang salah, ganti lewat pilihan di bawah foto.";
     } catch (e) {
-      st.textContent = "Model foto gagal dimuat. Periksa koneksi lalu coba lagi.";
-      S.items = S.items.filter((x) => !items.includes(x)); renderThumbs(); return;
-    }
-    st.textContent = "Mengenali foto…";
-    for (const it of items) {
-      if (!S.items.includes(it)) continue;
-      try { const r = await PhotoAI.classify(it.file, PHOTO); it.theme = r.theme; it.thumb = r.thumb; }
-      catch (e) { it.error = true; }
-      it.file = null; syncPhotos();
+      // CADANGAN: server foto tidak menjawab -> pengguna memilih jenis foto sendiri
+      items.forEach((it) => { it.manual = true; });
+      st.textContent = "Server pengenal foto sedang tidak tersedia. Pilih jenis tiap foto sendiri di bawah foto.";
     }
     S.items = S.items.filter((x) => !x.error || x.theme != null);
-    st.textContent = "Jenis foto dikenali otomatis. Kalau ada yang salah, ganti lewat pilihan di bawah foto.";
     syncPhotos();
   }
 
@@ -126,14 +124,27 @@
   }
 
   /* ------------------------------------------------------------ jalankan */
-  function run() {
+  async function run() {
     fail("");
     if (!S.text && !S.photos.length) return fail("Belum ada teks atau foto. Tulis review hotelmu dalam satu paragraf, atau tambahkan foto.");
-    const res = Profile.profileText(S.text, { tier: S.tier, photos: S.photos }, MODEL, PHOTO);
-    if (res.status === "too_few") return fail("Teksnya belum bisa dibaca. Tulis minimal satu kalimat yang utuh.");
+    const local = Profile.profileText(S.text, { tier: S.tier, photos: S.photos }, MODEL, PHOTO);
+    if (local.status === "too_few") return fail("Teksnya belum bisa dibaca. Tulis minimal satu kalimat yang utuh.");
+    const btn = $("runBtn"); btn.disabled = true;
+    let res = local, note = "";
+    try {
+      if (!S.text) throw Object.assign(new Error("hanya foto"), { code: "photos_only" });  // backend butuh teks
+      const withFile = S.items.filter((x) => x.theme != null && x.file);
+      const corrections = {}; withFile.forEach((x) => { if (x.corrected || x.manual) corrections[x.name] = x.theme; });
+      const files = withFile.map((x) => new File([x.file], x.name, { type: x.file.type }));
+      const j = await HotelAPI.profile({ text: S.text, tier: S.tier, region: S.region, files, corrections });
+      res = HotelAPI.toView(j, local, MODEL);
+    } catch (e) {
+      if (e.code === "text_unreadable" || e.status === 422) { btn.disabled = false; return fail(e.message); }
+      note = e.code === "no_backend" ? "" : "Server model tidak menjawab, jadi perkiraan ini dihitung di browser (model cadangan, teks dan jenis foto yang kamu pilih).";
+    }
     S.res = res;
     setStep(3);
-    const btn = $("runBtn"); btn.disabled = true;
+    $("apiNote").hidden = !note; $("apiNote").textContent = note;
     setTimeout(() => {
       btn.disabled = false;
       $("empty").hidden = true;

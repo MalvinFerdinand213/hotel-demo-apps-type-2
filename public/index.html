@@ -78,7 +78,7 @@
       <div class="wrap">
         <p class="eyebrow dark reveal">Coba sekarang</p>
         <h2 class="sec-title reveal" id="h-coba">Profilkan hotelmu.</h2>
-        <p class="sec-lead reveal">Tiga langkah, tanpa daftar. Teks dan foto dihitung di browser dan tidak dikirim ke mana pun.</p>
+        <p class="sec-lead reveal">Tiga langkah, tanpa daftar. Teks dan foto dihitung di server model, hanya untuk perkiraan ini, dan tidak disimpan.</p>
 
         <ol class="stepper" id="stepper" aria-label="Langkah">
           <li class="on" data-s="1"><i>1</i>Tulis review</li>
@@ -105,8 +105,9 @@
                   <span id="photoDropText">Pilih foto <small>atau seret ke sini · maksimal 20</small></span>
                 </label>
                 <input id="photos" type="file" accept="image/*" multiple hidden>
-                <p class="note" id="photoStatus">Foto dikenali otomatis di browser dengan model yang sama seperti di penelitian. Saat pertama dipakai, model sekitar 180 MB diunduh sekali.</p>
+                <p class="note" id="photoStatus">Foto dikenali otomatis oleh server dengan model yang sama seperti di penelitian (OpenCLIP). Kalau server tidak menjawab, pilih jenis foto sendiri di bawah foto.</p>
                 <div class="thumbs" id="thumbs"></div>
+                <p class="note" id="apiNote" role="status" hidden></p>
               </div>
 
               <div class="row-gap">
@@ -200,13 +201,13 @@
     <div class="foot-in">
       <div class="foot-brand"><span class="wordmark">PROFIL<span>/</span>HOTEL</span><p>Demo penelitian skripsi tentang perbedaan topik review Google Maps antar kelas bintang hotel.</p></div>
       <div class="foot-col"><h4>Data</h4><p><span id="footReviews">10.270</span> review di <span id="footHotels">931</span> hotel, Jakarta dan Bali, bintang 1 sampai 5.</p></div>
-      <div class="foot-col"><h4>Privasi</h4><p>Teks dan foto diproses di browser dan tidak dikirim, tidak disimpan. Tidak ada model bahasa besar (AI generatif) dalam alur ini.</p></div>
+      <div class="foot-col"><h4>Privasi</h4><p>Teks dan foto dikirim ke server model hanya untuk dihitung, lalu dibuang (tidak disimpan). Kalau server tidak menjawab, teks diproses di browser. Tidak ada model bahasa besar (AI generatif) dalam alur ini.</p></div>
       <div class="foot-col"><h4>Perlu diingat</h4><p>Ini perkiraan dari pola topik di review, bukan klasifikasi resmi bintang hotel. Hasil lebih stabil kalau paragrafnya panjang dan rinci.</p></div>
     </div>
   </footer>
 
-  <script src="vendor/ort.wasm.min.js"></script>
-  <script src="photo.js"></script>
+  <script>window.HOTEL_API_URL = "";  /* isi dengan alamat backend, contoh: https://nama-space.hf.space */</script>
+  <script src="api.js"></script>
   <script src="profile.js"></script>
   <script src="app.js"></script>
 </body>

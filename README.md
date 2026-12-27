@@ -52,3 +52,9 @@ Lalu commit + push. Hotel dengan kurang dari 5 review berteks tidak ikut dilatih
   dan yang meleset paling jauh satu bintang naik dari 62% menjadi 70%.
 - Skrip pembuatan: `train/foto/` (butuh folder skripsi Thesis_2_Multimodal_Hotel).
 - GitHub akan memberi peringatan untuk file di atas 50 MB (kedua bagian model sekitar 90 MB). Itu normal.
+
+## Versi 3: perhitungan di backend (branch `backend-api`)
+- Pengenalan foto (OpenCLIP) dan perkiraan bintang dihitung di backend (repo `hotel-apps-demo`, folder `backend/`), bukan di browser. Folder `public/model` dan `public/vendor` (±180 MB) dihapus.
+- Atur alamat backend di `public/index.html`: `window.HOTEL_API_URL = "https://nama-space.hf.space"`.
+- Cadangan: kalau alamat kosong atau server tidak menjawab, teks dihitung di browser dengan `profile.js` dan pengguna memilih jenis foto sendiri. Hasil cadangan diberi catatan di halaman.
+- `profile_model.json` dan `photo_model.json` (kecil) tetap dipakai sebagai data tampilan (nama topik/tema). Kalau model backend diganti dengan daftar topik berbeda, tampilan jatuh ke cadangan (`topic_mismatch`) sampai tampilan disesuaikan.
