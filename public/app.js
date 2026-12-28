@@ -90,9 +90,21 @@
       items.forEach((it) => { const p = by.get(it.name); if (p && p.theme_id != null) it.theme = p.theme_id; else it.error = true; });
       st.textContent = "Jenis foto dikenali otomatis oleh server. Kalau ada yang keliru, klik “ubah” di bawah foto.";
     } catch (e) {
-      // CADANGAN: server foto tidak menjawab -> pengguna memilih jenis foto sendiri
-      items.forEach((it) => { it.manual = true; });
-      st.textContent = "Server pengenal foto sedang tidak tersedia. Pilih jenis tiap foto sendiri di bawah foto.";
+      // CADANGAN 1: server foto tidak menjawab -> kenali foto otomatis di browser (OpenCLIP ONNX, diunduh sekali)
+      try {
+        await PhotoAI.load(PHOTO, (p) => { st.textContent = `Server tidak menjawab. Mengunduh model foto ke browser (sekali saja)… ${Math.round(p * 100)}%`; });
+        st.textContent = "Mengenali foto di browser…";
+        for (const it of items) {
+          if (!S.items.includes(it)) continue;
+          try { const r = await PhotoAI.classify(it.file, PHOTO); it.theme = r.theme; } catch (_) { it.error = true; }
+          syncPhotos();
+        }
+        st.textContent = "Foto dikenali otomatis di browser (server sedang tidak tersedia). Kalau ada yang keliru, klik “ubah” di bawah foto.";
+      } catch (_) {
+        // CADANGAN 2: model di browser juga gagal -> pilih manual
+        items.forEach((it) => { it.manual = true; });
+        st.textContent = "Foto belum bisa dikenali otomatis. Pilih jenis tiap foto sendiri di bawah foto.";
+      }
     }
     S.items = S.items.filter((x) => !x.error || x.theme != null);
     syncPhotos();
