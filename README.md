@@ -43,7 +43,7 @@ Lalu commit + push. Hotel dengan kurang dari 5 review berteks tidak ikut dilatih
 
 ## Versi 2: foto
 - Pengguna bisa mengunggah sampai 20 foto. Foto dikenali di browser dengan OpenCLIP ViT-B-32 (laion2b_s34b_b79k), model yang sama dengan skripsi,
-  lalu dicocokkan ke 20 pusat kelompok K-means skripsi dan digabung jadi 17 tema (`public/photo_model.json`).
+  lalu dicocokkan ke 20 pusat kelompok K-means skripsi dan digabung jadi 16 tema (`public/photo_model.json`).
 - File model: `public/model/clip_vision_fp16.onnx.part0` dan `.part1` (total sekitar 180 MB, dipecah karena batas 100 MB per file di GitHub; disambung lagi di browser,
   diunduh sekali lalu disimpan di cache browser). Runtime: `public/vendor/` (onnxruntime-web). Resize foto meniru bicubic PIL seperti di skripsi.
 - Uji di browser pada 283 foto contoh dataset: 100% tema dan 99,6% kelompok sama dengan hasil skripsi.
