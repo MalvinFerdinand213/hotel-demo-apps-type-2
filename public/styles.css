@@ -401,3 +401,7 @@ h4.sub { margin: 4px 0 6px; font-size: 15px; }
 .thumb select { min-width: 0; flex: 1; font: inherit; font-size: 12px; padding: 4px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: var(--ink); }
 .thumb .busy { font-size: 12px; color: var(--ink-3); flex: 1; }
 .thumb button { position: absolute; top: -7px; right: -7px; width: 22px; height: 22px; border-radius: 50%; border: 0; background: var(--ink); color: var(--bg, #fff); font-size: 13px; line-height: 1; cursor: pointer; }
+
+.thumb .auto { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; font-size: 12px; }
+.thumb .auto b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.thumb .edit { color: var(--ink-3); text-decoration: underline; cursor: pointer; width: fit-content; }

@@ -45,6 +45,11 @@
       const it = S.items.find((x) => x.key === e.target.dataset.k); if (!it) return;
       it.theme = Number(e.target.value); it.manual = true; it.corrected = true; syncPhotos();
     });
+    const openEdit = (e) => {
+      const x = e.target.closest("[data-e]"); if (!x || (e.type === "keydown" && e.key !== "Enter" && e.key !== " ")) return;
+      const it = S.items.find((y) => y.key === x.dataset.e); if (it) { it.editing = true; renderThumbs(); }
+    };
+    $("thumbs").addEventListener("click", openEdit); $("thumbs").addEventListener("keydown", openEdit);
     $("thumbs").addEventListener("click", (e) => {
       const b = e.target.closest("button[data-k]"); if (!b) return;
       const it = S.items.find((x) => x.key === b.dataset.k);
@@ -60,7 +65,9 @@
   function renderThumbs() {
     const opts = (sel) => PHOTO.themes.map((t) => `<option value="${t.id}"${t.id === sel ? " selected" : ""}>${esc(t.name)}</option>`).join("");
     $("thumbs").innerHTML = S.items.map((it) => `<div class="thumb">${it.thumb ? `<img src="${it.thumb}" alt="">` : `<img alt="">`}
-      ${it.theme == null && !it.manual ? `<span class="busy">${it.error ? "Gagal dibaca" : "Mengenali…"}</span>` : `<select data-k="${it.key}" aria-label="Jenis foto">${it.theme == null ? `<option value="" selected disabled>Pilih jenis foto…</option>` : ""}${opts(it.theme)}</select>`}
+      ${it.theme == null && !it.manual ? `<span class="busy">${it.error ? "Gagal dibaca" : "Mengenali…"}</span>`
+        : it.theme != null && !it.manual && !it.editing ? `<span class="auto"><b>${esc(PHOTO.themes[it.theme].name)}</b><span class="edit" role="button" tabindex="0" data-e="${it.key}">ubah</span></span>`
+        : `<select data-k="${it.key}" aria-label="Jenis foto">${it.theme == null ? `<option value="" selected disabled>Pilih jenis foto…</option>` : ""}${opts(it.theme)}</select>`}
       <button type="button" data-k="${it.key}" aria-label="Hapus foto">×</button></div>`).join("");
     const n = S.items.filter((x) => x.theme != null).length;
     $("photoDropText").innerHTML = S.items.length ? `${n} foto <small>tambah lagi · maksimal ${MAX_PHOTOS}</small>` : `Pilih foto <small>atau seret ke sini · maksimal ${MAX_PHOTOS}</small>`;
@@ -81,7 +88,7 @@
       const r = await HotelAPI.predictPhotos(items.map((it) => new File([it.file], it.name, { type: it.file.type })));
       const by = new Map(r.photos.map((p) => [p.name, p]));
       items.forEach((it) => { const p = by.get(it.name); if (p && p.theme_id != null) it.theme = p.theme_id; else it.error = true; });
-      st.textContent = "Jenis foto dikenali otomatis oleh server. Kalau ada yang salah, ganti lewat pilihan di bawah foto.";
+      st.textContent = "Jenis foto dikenali otomatis oleh server. Kalau ada yang keliru, klik “ubah” di bawah foto.";
     } catch (e) {
       // CADANGAN: server foto tidak menjawab -> pengguna memilih jenis foto sendiri
       items.forEach((it) => { it.manual = true; });
