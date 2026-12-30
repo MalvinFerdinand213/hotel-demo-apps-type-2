@@ -3,7 +3,7 @@
    Kalau alamat kosong atau backend tidak menjawab, website memakai cadangan di browser (profile.js, teks saja; tema foto dipilih manual). */
 (function (root) {
   "use strict";
-  const BASE = () => String(root.HOTEL_API_URL || "").replace(/\/$/, "");
+  const BASE = () => root.HOTEL_API_URL === "same" ? location.origin : String(root.HOTEL_API_URL || "").replace(/\/$/, "");  // "same" = halaman dan API satu alamat
   const TIMEOUT_MS = 60000;  // server hemat biaya bisa tidur: request pertama menunggu model dimuat
 
   async function req(path, opts) {
