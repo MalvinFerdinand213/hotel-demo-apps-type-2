@@ -4,7 +4,7 @@
 (function (root) {
   "use strict";
   const BASE = () => String(root.HOTEL_API_URL || "").replace(/\/$/, "");
-  const TIMEOUT_MS = 30000;
+  const TIMEOUT_MS = 60000;  // server hemat biaya bisa tidur: request pertama menunggu model dimuat
 
   async function req(path, opts) {
     if (!BASE()) { const e = new Error("Alamat backend belum diatur."); e.code = "no_backend"; throw e; }
