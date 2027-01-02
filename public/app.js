@@ -3,6 +3,8 @@
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const pct = (x) => Math.round(x * 100) + "%";
+  /* Keterangan model server (TabICL). Angka dari README backend tim: satu review hotel yang belum pernah dilihat model. */
+  const SERVER_INFO = { n_examples: "3.724", acc_photo: "39,7%", near_photo: "78,6%", acc_text: "33,3%", near_text: "71,4%" };
   const dec = (x, n = 2) => x.toFixed(n).replace(".", ",");
   const sgn = (x) => (x >= 0 ? "+" : "−") + dec(Math.abs(x));
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -188,6 +190,7 @@
   function renderResults(r) {
     const tier = S.tier, hat = r.tierHat, probs = r.pred.probs, classes = r.pred.classes;
     const pmax = Math.max(...probs);
+    const srv = !!r.fromBackend;   // hasil dari server model (TabICL), bukan model cadangan di browser
     const order = classes.map((c, i) => [c, probs[i]]).sort((a, b) => b[1] - a[1]);
     const stars = [1, 2, 3, 4, 5].map((t) =>
       `<div class="st${t === hat ? " est" : ""}${t === tier ? " goog" : ""}" style="--i:${t}"><span>★</span><b>${t}</b></div>`).join("");
@@ -223,10 +226,16 @@
     const bars = order.slice().sort((a, b) => a[0] - b[0]).map(([c, p]) =>
       `<div class="pb${c === hat ? " top" : ""}"><span>Bintang ${c}${c === tier ? " ·G" : ""}</span><div class="track"><div class="bar" style="width:${(p * 100).toFixed(1)}%"></div></div><b>${pct(p)}</b></div>`).join("");
     // 3 topik yang paling menggeser perkiraan, dijelaskan dengan kalimat biasa (tanpa angka)
-    const drv = r.pred.drivers.filter((d) => Math.abs(d.contrib) >= 0.01 && (d.kind === "photo" || !r.topics[d.topic].neutral))
+    const drv = r.pred.drivers.filter((d) => Math.abs(d.contrib) >= 0.01 && (srv || d.kind === "photo" || !r.topics[d.topic].neutral))
       .sort((a, b) => Math.abs(b.contrib) - Math.abs(a.contrib)).slice(0, 3);
     const why = (d) => {
       const up = d.contrib > 0;
+      if (srv) {   // server: contrib = selisih perkiraan bintang kalau topik atau jenis foto itu dihilangkan
+        const amt = `sekitar ${dec(Math.abs(d.contrib), 2)} bintang`;
+        const what = d.kind === "photo" ? `foto <b>${esc(PHOTO.themes[d.theme].name.toLowerCase())}</b>` : `<b>${esc(T(d.topic).id.toLowerCase())}</b>`;
+        const verb = d.kind === "photo" ? "Kamu mengirim" : "Kamu membahas";
+        return `${verb} ${what}. Dibandingkan kalau ini dihilangkan, perkiraan ${up ? "naik" : "turun"} ${amt}.`;
+      }
       if (d.kind === "photo") {
         const pn = `<b>${esc(PHOTO.themes[d.theme].name.toLowerCase())}</b>`;
         return up
@@ -258,9 +267,11 @@
         <summary><span><strong>Detail untuk analis</strong></span><span class="adv-sub">Perbandingan lengkap, pendorong perkiraan, dan metode</span></summary>
         <div class="an-grid">
           <section class="card a"><h4>Perkiraan bintang</h4><div class="bignum">${hat}<small>paling mungkin</small></div><div class="pbs">${bars}</div>
-            <p class="note">Paragrafmu dibandingkan dengan peluang sebuah review di tiap kelas bintang membahas tiap topik (dari ${MODEL.data.n_hotels_used} hotel). ·G = bintang di Google.</p></section>
+            ${srv ? `<p class="note">Peluang tiap bintang dihitung model TabICL, yang membandingkan paragraf dan fotomu dengan ${SERVER_INFO.n_examples} review contoh. ·G = bintang di Google (tidak dipakai model).</p>
+            <p class="note">Ketepatan model ini pada satu review dari hotel yang belum pernah dilihat: dengan foto ${SERVER_INFO.acc_photo} tepat dan ${SERVER_INFO.near_photo} meleset paling banyak satu bintang; hanya teks ${SERVER_INFO.acc_text} dan ${SERVER_INFO.near_text}.</p>`
+              : `<p class="note">Paragrafmu dibandingkan dengan peluang sebuah review di tiap kelas bintang membahas tiap topik (dari ${MODEL.data.n_hotels_used} hotel). ·G = bintang di Google.</p>`}</section>
           <section class="card a"><h4>Kenapa hasilnya bintang ${hat}?</h4>${drvHtml}
-            <p class="note">Tiga topik yang paling berpengaruh. Nada tulisanmu (positif atau negatif) juga ikut dihitung.</p></section>
+            <p class="note">${srv ? "Tiga pengaruh terbesar. Angkanya selisih perkiraan bintang kalau topik atau jenis foto itu dihilangkan, jadi ini gambaran cara model bekerja, bukan sebab hotelmu berbintang segitu." : "Tiga topik yang paling berpengaruh. Nada tulisanmu (positif atau negatif) juga ikut dihitung."}</p></section>
           <section class="card a wide"><h4>Perbandingan dengan hotel sejenis</h4>
             <div class="table-wrap"><table class="tbl"><thead><tr><th>Topik</th><th>Paragrafmu</th><th>% review bintang ${tier}</th>${r.peerTier !== tier ? `<th>% review ${peerHead.toLowerCase()}</th>` : ""}</tr></thead><tbody>${rows}</tbody></table></div>
             <p class="note">Pembanding: rata-rata hotel bintang ${tier} (${nPeer} hotel). Angka = persentase review di hotel itu yang membahas topik. Lebih tinggi atau rendah bukan berarti lebih baik atau buruk. Ini hanya menunjukkan apa yang dibicarakan tamu.</p></section>
@@ -271,8 +282,10 @@
           <section class="card a"><h4>Berhubungan dengan rating review di bintang ${tier}</h4><div class="als">${assocHtml}</div>
             <p class="note">Regresi pada ${r.assocN.toLocaleString("id-ID")} review hotel bintang ${tier}, mengontrol panjang review dan wilayah. Hubungan, bukan sebab-akibat.</p></section>
           <section class="card a"><h4>Cara hasil ini dibuat</h4>
-            <ol class="how"><li>Paragraf dipecah per kalimat.</li><li>Paragraf dicocokkan dengan kata kunci ${MODEL.topics.length} topik.</li><li>Nada tiap topik dibaca (positif atau negatif). Staf atau harga yang dibahas negatif tidak dihitung.</li><li>Topik yang dibahas, ditambah nada keseluruhan, dibandingkan dengan kebiasaan review di tiap kelas bintang.</li><li>Foto dikenali jenisnya (kolam, lobi, kamar mandi, dan lain-lain), lalu dibandingkan dengan foto ulasan di tiap kelas bintang.</li><li>Kelas bintang yang paling cocok dipilih.</li></ol>
-            <p class="note">Tidak ada model bahasa besar di alur ini. Teks dan foto yang kamu masukkan tidak dikirim dan tidak disimpan.</p></section>
+            ${srv ? `<ol class="how"><li>Paragraf dipecah per kalimat. Foto yang hampir sama digabung.</li><li>Kalimat diubah menjadi angka dengan MPNet (multibahasa), foto dengan OpenCLIP.</li><li>Angka-angka itu diringkas menjadi 20 angka teks dan 20 angka foto.</li><li>TabICL membandingkannya dengan ${SERVER_INFO.n_examples} review contoh dan menghitung peluang bintang 1 sampai 5.</li><li>Langkah 3 dan 4 diulang tanpa tiap topik dan jenis foto untuk melihat seberapa jauh perkiraan bergeser.</li></ol>
+            <p class="note">Teks dan foto dikirim ke server model hanya untuk dihitung dan tidak disimpan. Bintang di Google dan wilayah tidak dipakai model. Tidak ada model bahasa generatif (LLM) di alur ini.</p>`
+            : `<ol class="how"><li>Paragraf dipecah per kalimat.</li><li>Paragraf dicocokkan dengan kata kunci ${MODEL.topics.length} topik.</li><li>Nada tiap topik dibaca (positif atau negatif). Staf atau harga yang dibahas negatif tidak dihitung.</li><li>Topik yang dibahas, ditambah nada keseluruhan, dibandingkan dengan kebiasaan review di tiap kelas bintang.</li><li>Foto dikenali jenisnya (kolam, lobi, kamar mandi, dan lain-lain), lalu dibandingkan dengan foto ulasan di tiap kelas bintang.</li><li>Kelas bintang yang paling cocok dipilih.</li></ol>
+            <p class="note">Tidak ada model bahasa besar di alur ini. Teks dan foto yang kamu masukkan tidak dikirim dan tidak disimpan.</p>`}</section>
         </div>
       </details>
       <div class="res-actions card-in" style="--i:6">
@@ -341,7 +354,7 @@
     $("bigstats").innerHTML = bs.map(([v, t]) => `<div class="bs reveal"><div class="bs-v">${v}</div><p>${t}</p></div>`).join("");
     const nd = MODEL.topics.filter((t) => t.discovered).length;
     $("metaTopics").innerHTML = `Kalimat dari ${d.n_reviews.toLocaleString("id-ID")} review dikelompokkan otomatis dengan NMF (${d.n_sentences.toLocaleString("id-ID")} kalimat). ${nd} dari ${MODEL.topics.length} topik muncul sebagai kelompok sendiri. Tiap topik diberi nama dan kata kuncinya dilengkapi dari kosakata data.`;
-    $("metaModel").innerHTML = `Satu baris per hotel: % review yang membahas tiap topik, plus wilayah. Regresi logistik multinomial, diuji pada ${e.n_test} hotel yang disisihkan (${pct(e.acc)} tepat, rata-rata meleset ${dec(e.mae_tier, 1)} bintang).`;
+    $("metaModel").innerHTML = `<b>Model server (skripsi):</b> kalimat diubah menjadi angka dengan MPNet dan foto dengan OpenCLIP, lalu TabICL membandingkannya dengan ${SERVER_INFO.n_examples} review contoh. Pada satu review dari hotel yang belum pernah dilihat: dengan foto ${SERVER_INFO.acc_photo} tepat dan ${SERVER_INFO.near_photo} meleset paling banyak satu bintang, hanya teks ${SERVER_INFO.acc_text} dan ${SERVER_INFO.near_text}.<br><b>Model cadangan di browser</b> (dipakai kalau server tidak menjawab): satu baris per hotel: % review yang membahas tiap topik, plus wilayah. Regresi logistik multinomial, diuji pada ${e.n_test} hotel yang disisihkan (${pct(e.acc)} tepat, rata-rata meleset ${dec(e.mae_tier, 1)} bintang).`;
     $("metaPhoto").innerHTML = `${PHOTO.n_photos.toLocaleString("id-ID")} foto ulasan diubah menjadi angka dengan OpenCLIP ViT-B-32, lalu dikelompokkan dengan K-means menjadi 20 kelompok dan digabung menjadi ${PHOTO.themes.length} tema (kolam, lobi, kamar mandi, dan lain-lain). Foto yang kamu unggah dicocokkan ke kelompok terdekat.`;
     $("metaAssoc").innerHTML = `Di tiap kelas bintang, rating review dibandingkan antara review yang membahas dan tidak membahas sebuah topik (regresi OLS, memperhitungkan panjang review dan wilayah). Hasilnya hubungan, bukan sebab-akibat.`;
     $("topicList").innerHTML = MODEL.topics.map((t) => `<div class="tp"><b>${esc(t.id)}</b><span>${esc(t.top.join(", "))}</span></div>`).join("");

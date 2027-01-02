@@ -1,7 +1,7 @@
 /* Analisis foto di browser (versi 2).
    Model: OpenCLIP ViT-B-32 laion2b_s34b_b79k, model yang sama dengan skripsi, diubah ke ONNX (fp16, sekitar 180 MB).
    Foto -> embedding 512 angka -> kelompok terdekat dari 20 pusat kelompok skripsi (K-means) -> tema foto.
-   Foto tidak dikirim ke mana pun: semua dihitung di browser. */
+   Dipakai sebagai cadangan kalau server model tidak menjawab: di jalur ini foto tidak dikirim ke mana pun, semua dihitung di browser. */
 (function (root) {
   "use strict";
   let session = null, loading = null;
